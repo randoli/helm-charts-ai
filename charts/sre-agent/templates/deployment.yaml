@@ -76,6 +76,12 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.llm.credentialsSecretName }}
                   key: ANTHROPIC_API_KEY
+            {{- else if eq $.Values.llm.provider "cohere" }}
+            - name: COHERE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.llm.credentialsSecretName }}
+                  key: COHERE_API_KEY
             {{- end }}
           envFrom:
             - configMapRef:

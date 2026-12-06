@@ -84,9 +84,11 @@ analysis:
   # -- The most tool calls one loop reply runs, bash reads and task list updates included. Calls past
   # it get a not-run result asking for them in the next reply; the prompt states the number. '0' removes the limit.
   maxToolCallsPerIteration: '5'
-  # -- Where the chat's live step line comes from. 'reply_text': the text the model writes before its
-  # tool calls. 'report_progress': a progress tool the model calls in every step, one to five sentences.
-  # The prompts carry only the instruction for the chosen mode.
+  # -- Where the chat's live step line (the progress text the UI shows while the agent works) comes from.
+  # Options:
+  #   'reply_text'      (default) the text the model writes before its tool calls; longer, free-form lines.
+  #   'report_progress' a progress tool the model calls in every step; one to five short sentences.
+  # An empty or unknown value is treated as 'reply_text'. The prompts carry only the chosen mode's instruction.
   progressMode: 'reply_text'
   toolTransientRetries: '2'
   # -- One tool result an agent reads whole is at most this share of the model's window, in percent,
@@ -143,10 +145,11 @@ llm:
   # values that have a profile today.
   # See docs/model_profiles.md.
   #
-  # LLM provider: aws (Amazon Bedrock) or anthropic (the Anthropic API).
+  # LLM provider: aws (Amazon Bedrock), anthropic (the Anthropic API) or cohere (Cohere's Chat API,
+  # which takes family command).
   provider: aws
 
-  # -- Model family on the provider: claude. Not available yet: nova, mistral, deepseek, qwen and
+  # -- Model family on the provider: claude on aws and anthropic, command on cohere. Not available yet: nova, mistral, deepseek, qwen and
   # gpt-oss on aws.
   # TODO: test each of those families' models on every route they run on (schema calls, held loop
   # replies, forced tool calls, thinking types, prices), then add their profiles to the
@@ -186,7 +189,7 @@ llm:
   promptCacheTtl: '1h'
 
   # -- Name of a pre-existing secret holding the provider's credentials: AWS_ACCESS_KEY_ID and
-  # AWS_SECRET_ACCESS_KEY for aws, or ANTHROPIC_API_KEY for anthropic. Only the keys of the
+  # AWS_SECRET_ACCESS_KEY for aws, ANTHROPIC_API_KEY for anthropic, or COHERE_API_KEY for cohere. Only the keys of the
   # provider in use are loaded into the agent; any other key in the secret is not. This secret is
   # NOT created by the chart; see the readme.
   credentialsSecretName: randoli-sre-agent-secret

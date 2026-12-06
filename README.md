@@ -34,7 +34,7 @@
 
 ## Prerequisites
 1) Before installing the SRE agent, install the [Randoli agent](https://github.com/randoli/helm-charts)
-2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`; the region is the chart value `llm.region`. For the Anthropic API it holds `ANTHROPIC_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
+2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`; the region is the chart value `llm.region`. For the Anthropic API it holds `ANTHROPIC_API_KEY`, and for Cohere `COHERE_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
 
 ```yaml
 apiVersion: v1
@@ -233,38 +233,47 @@ per agent, and the toolset dump lists every tool the agent bound, tagged by orig
 
 ### The LLM provider
 
-`llm.provider` decides where every model call goes: `aws` for Amazon Bedrock, the default, or
-`anthropic` for the Anthropic API. Any other value stops the agent at start with a log line that
+`llm.provider` decides where every model call goes: `aws` for Amazon Bedrock, the default,
+`anthropic` for the Anthropic API, or `cohere` for Cohere's Chat API. Any other value stops the agent at start with a log line that
 lists the valid providers.
 
 | `llm.provider` | Serves | Credentials it reads |
 |---|---|---|
 | `aws` | Claude on Amazon Bedrock, through the Converse API | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` from the secret, and `AWS_REGION` from `llm.region` |
 | `anthropic` | Claude on the Anthropic API | `ANTHROPIC_API_KEY` |
+| `cohere` | Command A+ on Cohere's Chat API | `COHERE_API_KEY` |
 
 Put the provider's keys in the secret named by `llm.credentialsSecretName`
 (`randoli-sre-agent-secret`). The chart does not create it. The chart checks `llm.provider` first
 and loads only that provider's keys from the secret, by name; any other key in it is not loaded. A
 key the provider needs that is missing stops the pod with `CreateContainerConfigError`. For `aws`,
-`llm.region` sets `AWS_REGION` (`us-east-1`); for `anthropic` no region is sent.
+`llm.region` sets `AWS_REGION` (`us-east-1`); for `anthropic` and `cohere` no region is sent.
 
 ### Picking models: provider, family and preset
 
 Three values pick the agent's model profile: `llm.provider`, `llm.family` and `llm.preset`. Each is an
 enum in `values.schema.json` holding only the values that have a profile today, so the chart refuses
-any other value. Today each provider has one profile, family `claude` and preset `balanced`: Sonnet
-5.5 runs every agent loop, and Haiku 5.5 runs compaction summaries and the chat title.
+any other value. Today each provider has one profile with preset `balanced`. On `aws` and `anthropic`
+the family is `claude`: Sonnet 5.5 runs every agent loop, and Haiku 5.5 runs compaction summaries and
+the chat title. On `cohere` the family is `command`, and Command A+ runs every role.
 
 | `llm.provider` | `llm.family` | `llm.preset` | Agent loops | Compaction and chat title |
 |---|---|---|---|---|
 | `aws` | `claude` | `balanced` | `us.anthropic.claude-sonnet-5-5` | `us.anthropic.claude-haiku-5-5` |
 | `anthropic` | `claude` | `balanced` | `claude-sonnet-5-5` | `claude-haiku-5-5` |
+| `cohere` | `command` | `balanced` | `command-a-plus-05-2026` | `command-a-plus-05-2026` |
 
 The chart has no per-role model keys. To switch provider, put the new provider's keys in the
 credentials secret and set `llm.provider`:
 
 ```
 helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=anthropic
+```
+
+Cohere also needs its family, since `claude` has no Cohere profile:
+
+```
+helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=cohere --set llm.family=command
 ```
 
 Every role, the credentials per provider and the switch step by step are in
@@ -344,7 +353,7 @@ These have no safe default. The agent cannot start without them.
 
 | Variable | Chart value | Default | What it does |
 |---|---|---|---|
-| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock) or `anthropic` (the Anthropic API). See [docs/model_profiles.md](docs/model_profiles.md) |
+| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock), `anthropic` (the Anthropic API) or `cohere` (Cohere's Chat API, with `llm.family` `command`). See [docs/model_profiles.md](docs/model_profiles.md) |
 | `MODEL_FAMILY` | `llm.family` | `claude` | The model family of the profile: `claude` |
 | `MODEL_PRESET` | `llm.preset` | `balanced` | The preset of the profile: `balanced` |
 | `AWS_REGION` | `llm.region` | `us-east-1` | Bedrock region, sent only when `llm.provider` is `aws` |
