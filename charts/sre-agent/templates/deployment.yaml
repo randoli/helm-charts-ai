@@ -89,6 +89,11 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.llm.credentialsSecretName }}
                   key: AWS_SECRET_ACCESS_KEY
+            - name: AWS_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.llm.credentialsSecretName }}
+                  key: AWS_REGION
             {{- else if eq $.Values.llm.provider "anthropic" }}
             - name: ANTHROPIC_API_KEY
               valueFrom:
