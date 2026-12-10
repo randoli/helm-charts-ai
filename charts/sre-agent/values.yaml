@@ -160,9 +160,6 @@ llm:
   # enum in values.schema.json.
   preset: balanced
 
-  # -- AWS region used for Bedrock calls. Sent to the agent only when llm.provider is aws.
-  region: us-east-1
-
   # -- Seconds one LLM call may take before it is retried.
   callTimeoutSeconds: '120'
 
