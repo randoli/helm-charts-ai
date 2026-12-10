@@ -46,9 +46,6 @@ data:
   PROMETHEUS_URL: '{{ tpl .Values.observability.prometheusUrl . }}'
   RCA_INVESTIGATOR_MAX_ITERATIONS : '{{ .Values.analysis.maxIterationsRCA }}'
   RCA_MIN_CONFIDENCE_FOR_FIXES : '{{ .Values.analysis.minConfidenceForFixesRCA }}'
-  {{- if eq .Values.llm.provider "aws" }}
-  AWS_REGION: '{{ .Values.llm.region }}'
-  {{- end }}
   RUNNING_IN_KUBERNETES: 'true'
   TRACELOOP_BASE_URL: '{{ tpl .Values.observability.traceLoopBaseUrl . }}'
   TRACELOOP_TRACE_CONTENT: 'false'
