@@ -34,13 +34,14 @@
 
 ## Prerequisites
 1) Before installing the SRE agent, install the [Randoli agent](https://github.com/randoli/helm-charts)
-2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`; the region is the chart value `llm.region`. For the Anthropic API it holds `ANTHROPIC_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
+2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. For the Anthropic API it holds `ANTHROPIC_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
 
 ```yaml
 apiVersion: v1
 data:
   AWS_ACCESS_KEY_ID: <YOUR_AWS_ACCESS_KEY_ID>
   AWS_SECRET_ACCESS_KEY: <YOUR_AWS_SECRET_ACCESS_KEY>
+  AWS_REGION: <YOUR_AWS_REGION>
 kind: Secret
 metadata:
   name: randoli-sre-agent-secret
@@ -239,14 +240,14 @@ lists the valid providers.
 
 | `llm.provider` | Serves | Credentials it reads |
 |---|---|---|
-| `aws` | Claude on Amazon Bedrock, through the Converse API | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` from the secret, and `AWS_REGION` from `llm.region` |
+| `aws` | Claude on Amazon Bedrock, through the Converse API | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, all from the secret |
 | `anthropic` | Claude on the Anthropic API | `ANTHROPIC_API_KEY` |
 
 Put the provider's keys in the secret named by `llm.credentialsSecretName`
 (`randoli-sre-agent-secret`). The chart does not create it. The chart checks `llm.provider` first
 and loads only that provider's keys from the secret, by name; any other key in it is not loaded. A
 key the provider needs that is missing stops the pod with `CreateContainerConfigError`. For `aws`,
-`llm.region` sets `AWS_REGION` (`us-east-1`); for `anthropic` no region is sent.
+for `aws` the secret must also hold `AWS_REGION`, and a missing key stops the pod the same way; for `anthropic` no region is read.
 
 ### Picking models: provider, family and preset
 
@@ -347,7 +348,7 @@ These have no safe default. The agent cannot start without them.
 | `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock) or `anthropic` (the Anthropic API). See [docs/model_profiles.md](docs/model_profiles.md) |
 | `MODEL_FAMILY` | `llm.family` | `claude` | The model family of the profile: `claude` |
 | `MODEL_PRESET` | `llm.preset` | `balanced` | The preset of the profile: `balanced` |
-| `AWS_REGION` | `llm.region` | `us-east-1` | Bedrock region, sent only when `llm.provider` is `aws` |
+| `AWS_REGION` | key `AWS_REGION` of `llm.credentialsSecretName` | | Bedrock region, read when `llm.provider` is `aws`. Required, with no default |
 | `ORGANIZATION_ID` | key `recommendationService.orgIdSecretKey` of `recommendationService.orgIdSecretName`, or `recommendationService.orgId` when set | `ORGANIZATION_ID` of `randoli-agent-secret` | The organisation's id, sent as `randoli-user-org-id`. The service answers `401 ORG_MISSING` without it. The secret is created by the platform agent's install in the same namespace, so no cluster sets a value by hand; `orgId` overrides it |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | keys `keycloak.urlKey`, `keycloak.realmKey`, `keycloak.clientIdKey`, `keycloak.clientSecretKey` of `keycloak.secretName` | the keys of the same names in `randoli-agent-secret` | Required. Where and as whom the agent fetches its JWT: a `password` grant with the client id and secret over mutual TLS, the same flow as the platform agent, so the same secret serves both. The token goes on every call to the service as `Authorization: Bearer`. The agent serves nothing until the token call succeeds |
 | `CLIENT_CERT_PATH`, `CLIENT_PRIVATE_KEY_PATH` | `keycloak.certSecretName`, `keycloak.certKey`, `keycloak.privateKeyKey`, `keycloak.mountPath` | `client-cert.pem` and `client-key.pem` of `randoli-agent-cert`, mounted at `/app/certs` | The client certificate the agent presents to Keycloak, which identifies the agent by it. Mounted read-only from the platform agent's certificate secret |

@@ -50,7 +50,7 @@ The chart does not create the Secret.
 
 | `llm.provider` | Keys read from the Secret | Other chart values it gets |
 |---|---|---|
-| `aws` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `llm.region`, sent as `AWS_REGION` (default `us-east-1`) |
+| `aws` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | none |
 | `anthropic` | `ANTHROPIC_API_KEY` | none |
 
 - Any other key in the Secret is not loaded.
@@ -182,7 +182,7 @@ The default, written out:
 
 ```
 helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
-  --set llm.provider=aws --set llm.family=claude --set llm.preset=balanced --set llm.region=us-east-1
+  --set llm.provider=aws --set llm.family=claude --set llm.preset=balanced
 ```
 
 The Anthropic API, with its key in the credentials Secret:
@@ -200,7 +200,6 @@ llm:
   provider: aws
   family: claude
   preset: balanced
-  region: us-east-1
   credentialsSecretName: randoli-sre-agent-secret
 ```
 
@@ -208,7 +207,7 @@ llm:
 
 ## <u>6 After a change</u>
 
-- A `helm upgrade` that changes `llm.provider`, `llm.family`, `llm.preset` or `llm.region` rolls the
+- A `helm upgrade` that changes `llm.provider`, `llm.family` or `llm.preset` rolls the
   pod.
 - A change to the credentials Secret alone does not. Restart the agent after it.
 
