@@ -98,7 +98,7 @@ report each one fills in) and a low reasoning model on compaction summaries and 
 - Planned, not available yet: the families nova, mistral, deepseek, qwen and gpt-oss on `aws`, and
   the `quality` preset (the strongest model on every job).
 - Each one is added only after its models pass every check on every route, as listed in
-  [model_profile_setup.md §6](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_profile_setup.md#6-before-a-model-is-supported).
+  `docs/model-profiles/model_profile_setup.md` §6 in the `insights-recommendation-service` repo.
 - Then it gets a row in section 3, columns in section 4, and its name in the chart's enum.
 - The chart's `values.yaml` comments and `TODO.md` track the list.
 
@@ -139,7 +139,7 @@ reached.
 | `temperature` | null | null |
 | `context_window` | `1000000` | `1000000` |
 | `max_output` | `32000` | `32000` |
-| `prices` | [model_prices.md §4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md#4-the-prices-today) | [model_prices.md §4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md#4-the-prices-today) |
+| `prices` | `docs/model-profiles/model_prices.md` §4 in the `insights-recommendation-service` repo | `docs/model-profiles/model_prices.md` §4 in the `insights-recommendation-service` repo |
 
 <br>
 
@@ -161,7 +161,7 @@ reached.
 | `temperature` | null | null |
 | `context_window` | `1000000` | `1000000` |
 | `max_output` | `32000` | `32000` |
-| `prices` | [model_prices.md §4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md#4-the-prices-today) | [model_prices.md §4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md#4-the-prices-today) |
+| `prices` | `docs/model-profiles/model_prices.md` §4 in the `insights-recommendation-service` repo | `docs/model-profiles/model_prices.md` §4 in the `insights-recommendation-service` repo |
 
 <br>
 
@@ -183,9 +183,9 @@ reached.
 | `temperature` | null |
 | `context_window` | `128000` |
 | `max_output` | `16000` |
-| `prices` | [model_prices.md §4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md#4-the-prices-today) |
+| `prices` | `docs/model-profiles/model_prices.md` §4 in the `insights-recommendation-service` repo |
 
-Why each flag is set this way is in [model_profile_setup.md §4.4](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_profile_setup.md#44-cohere).
+Why each flag is set this way is in `docs/model-profiles/model_profile_setup.md` §4.4 in the `insights-recommendation-service` repo.
 
 <br>
 
@@ -207,7 +207,7 @@ Why each flag is set this way is in [model_profile_setup.md §4.4](../../insight
 | `prices` | USD per token, for the daily budget; Haiku 5.5 costs more above 100,000 prompt tokens |
 
 The full reference, the startup checks and the checks a model must pass are in
-[model_profile_setup.md](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_profile_setup.md).
+`docs/model-profiles/model_profile_setup.md` in the `insights-recommendation-service` repo.
 
 <br>
 
@@ -272,6 +272,6 @@ To switch provider:
 | a new provider | a subsection in section 3, one in section 4, and a row in section 2 |
 | a changed flag | its cell in section 4 |
 | a new field | a row in every table in section 4, and in section 4.4 |
-| a price | nothing here: prices live only in [model_prices.md](../../insights-recommendation-service/insights-recommendation-service/docs/model-profiles/model_prices.md) |
+| a price | nothing here: prices live only in `docs/model-profiles/model_prices.md` in the `insights-recommendation-service` repo |
 
 The same tables are in the ai-agent and recommendation service docs. Change all three together.
