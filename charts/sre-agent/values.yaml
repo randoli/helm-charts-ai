@@ -469,6 +469,23 @@ mcpServers:
   opencost:
     enabled: false
 
+  # Randoli platform MCP: no server Deployment; platform-mcp runs on Randoli's
+  # side and the CR points at it through the control plane, at
+  # ${CONTROLPLANE_URL}<path>. The agent fills CONTROLPLANE_URL from its own
+  # environment and sends its Keycloak token (spec.auth: randoli-keycloak).
+  # Needs the updated MCPConfiguration CRD, which declares spec.auth.
+  platform:
+    enabled: false
+    # -- Path of the MCP endpoint under the control plane URL.
+    path: /appdir/mcp/mcp
+    # -- This cluster's ID, sent as the randoli-cluster-id header on every request (CLUSTER_ID).
+    # platform-mcp refuses requests without it and answers only about this cluster. Empty reads it
+    # from clusterIdSecretName, the secret the platform agent's install creates in this namespace.
+    clusterId: ''
+    # -- Secret holding the cluster ID, and its key.
+    clusterIdSecretName: randoli-agent-secret
+    clusterIdSecretKey: CLUSTER_ID
+
 guardrails:
   enabled: true
   # -- PodDisruptionBudget (minAvailable: 1) per protected workload. Off by

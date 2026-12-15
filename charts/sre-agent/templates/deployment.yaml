@@ -49,6 +49,17 @@ spec:
                   name: {{ tpl $.Values.recommendationService.orgIdSecretName $ }}
                   key: {{ $.Values.recommendationService.orgIdSecretKey }}
               {{- end }}
+            {{- if $.Values.mcpServers.platform.enabled }}
+            - name: CLUSTER_ID
+              {{- if $.Values.mcpServers.platform.clusterId }}
+              value: {{ $.Values.mcpServers.platform.clusterId | quote }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ tpl $.Values.mcpServers.platform.clusterIdSecretName $ }}
+                  key: {{ $.Values.mcpServers.platform.clusterIdSecretKey }}
+              {{- end }}
+            {{- end }}
             - name: CONTROLPLANE_URL
               {{- if $.Values.controlPlane.url }}
               value: {{ $.Values.controlPlane.url | quote }}
