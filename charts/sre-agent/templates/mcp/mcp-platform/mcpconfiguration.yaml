@@ -35,17 +35,13 @@ spec:
     list_namespaces:  read
     list_workloads:   read
     get_workload:     read
-    list_dashboards:  read
-    get_dashboard:    read
-    create_dashboard: mutate
-    update_dashboard: mutate
     list_incidents:   read
     get_incident:     read
     list_monitors:    read
     get_monitor:      read
   prompt: |
     ## Randoli platform server notes
-    Scope: what the Randoli platform has recorded for this cluster only, the one this agent runs in: its namespaces and discovered workloads, its incidents, the monitors that apply to it, and the Perses dashboards that show it. Dashboards can be created and changed; everything else is read-only. Not for live object state or events (the Kubernetes server), metric series, logs or traces (query those servers directly).
+    Scope: what the Randoli platform has recorded for this cluster only, the one this agent runs in: its namespaces and discovered workloads, its incidents, and the monitors that apply to it. Every tool is read-only. Not for live object state or events (the Kubernetes server), metric series, logs or traces (query those servers directly).
     Can:
     - this cluster's namespaces: list_namespaces
     - list workloads, 10 per page, filtered by namespaces, name (substring), health (HEALTHY, DEGRADED, UNHEALTHY, UNKNOWN), environment, runtime (JAVA, NODEJS, PYTHON, GO, JAVASCRIPT, OTHER) and resourceTypes (Deployment, StatefulSet, ...): list_workloads
@@ -53,20 +49,13 @@ spec:
     - list incidents, 8 per page, filtered by status (ACTIVE = NEW, ONGOING, IN_PROGRESS; or MITIGATED, RESOLVED, CLOSED), severity (SEV-1 most severe to SEV-5), namespaces, serviceId and free-text search, sorted with orderBy such as lastUpdate:desc: list_incidents
     - one incident with its root-cause analysis, impact, summaries, links and newest timeline events: get_incident
     - list the monitors that apply to this cluster (its own, and those for all clusters), newest first, 10 per page, with an optional keyword on the name, and read one by its monitorId: list_monitors, get_monitor
-    - list the dashboards that show this cluster, filtered by name, groups and labels, and read one with its Perses definition: list_dashboards, get_dashboard
-    - create a Perses dashboard for this cluster (Prometheus panels by default; it uses this cluster's data sources): create_dashboard
-    - rename, regroup, relabel or redefine a dashboard of this cluster alone (editable in list_dashboards): update_dashboard
-    Identifiers: serviceIds, incidentIds, monitorIds and dashboard ids come from the list tools; a Kubernetes name, namespace or incident display number is never one of them. No tool takes a cluster id: the cluster is always this one.
+    Identifiers: serviceIds, incidentIds and monitorIds come from the list tools; a Kubernetes name, namespace or incident display number is never one of them. No tool takes a cluster id: the cluster is always this one.
     Reading:
-    - Page with the nextPage a result gives while hasMore is true; say when a list was cut short, and when list_dashboards reports incomplete.
+    - Page with the nextPage a result gives while hasMore is true; say when a list was cut short.
     - list_workloads and list_incidents return summaries; read get_workload or get_incident for details.
-    Changing dashboards (each call needs the user's approval):
-    - Build config as a Perses Dashboard: kind Dashboard, spec.panels keyed by id, and a Grid layout in spec.layouts whose items $ref "#/spec/panels/<id>" (grid width 24). Check each PromQL query against the Prometheus server before creating.
-    - To change panels, get_dashboard first and send the complete edited config; update_dashboard replaces the stored config.
-    - Dashboards that also show other clusters, and built-in (SYSTEM) ones, cannot be changed here; say so and point to the Randoli UI.
     Cannot:
-    - delete dashboards
+    - read, create, change or delete dashboards
     - change workloads, incidents (status, owner, severity, comments) or monitors
-    - see other clusters of the organization: their workloads, incidents, monitors and dashboards read as not found
+    - see other clusters of the organization: their workloads, incidents and monitors read as not found
     - show workloads by resource group
 {{- end }}

@@ -7,7 +7,7 @@ Conditionally Installed (Based on umbrella values)
 
 TODO
 - Agent MCP -> 
-- RandoliPlatformMCP -> DONE (templates/mcp/mcp-platform): CR-only, off by default (mcpServers.platform.enabled), points at ${CONTROLPLANE_URL}/appdir/mcp/mcp with spec.auth.type randoli-keycloak and a randoli-cluster-id header from CLUSTER_ID (randoli-agent-secret, or mcpServers.platform.clusterId); platform-mcp answers only about that cluster. Tools: workloads, incidents and monitors (read), dashboards (read, plus create/update as mutate; no delete). The platform-mcp Deployment (not in this chart) needs TROUBLESHOOTING_BASE_URL, CLUSTER_RESOURCES_BASE_URL and INCIDENTS_BASE_URL. Needs the updated MCPConfiguration CRD (url pattern + auth field): Helm never upgrades crds/, so existing installs must `kubectl apply -f crds/mcpconfigurations-crd.yaml` before enabling it.
+- RandoliPlatformMCP -> DONE (templates/mcp/mcp-platform): CR-only, off by default (mcpServers.platform.enabled), points at ${CONTROLPLANE_URL}/appdir/mcp/mcp with spec.auth.type randoli-keycloak and a randoli-cluster-id header from CLUSTER_ID (randoli-agent-secret, or mcpServers.platform.clusterId); platform-mcp answers only about that cluster. Tools: namespaces, workloads, incidents and monitors, all read-only (the dashboard tools were removed from platform-mcp). The platform-mcp Deployment (not in this chart) needs TROUBLESHOOTING_BASE_URL, CLUSTER_RESOURCES_BASE_URL and INCIDENTS_BASE_URL. Needs the updated MCPConfiguration CRD (url pattern + auth field): Helm never upgrades crds/, so existing installs must `kubectl apply -f crds/mcpconfigurations-crd.yaml` before enabling it.
 
 Customer Managed (Will be added to docs)
 - GitHub (Auth via github app)
