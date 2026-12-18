@@ -7,6 +7,8 @@ metadata:
     mcp.ai.randoli.io/runbook:          "enabled"
     mcp.ai.randoli.io/periodic-runbook: "enabled"
     mcp.ai.randoli.io/sre-chat:         "enabled"
+    # platform-mcp's deploy/mcp-tools.json "digests": the agent refuses a tool whose definition differs.
+    mcp.ai.randoli.io/tool-digests: '{"randoli_list_namespaces":"sha256:11c27c0d35ca5a9cd73426b7d6382487187ff01f5b220dc524f0d32cd2df6e10","randoli_list_workloads":"sha256:608ed7524416a7bd823c17468760c6d54f606c20c7fbf241527472fb782aee00","randoli_get_workload":"sha256:13c4b4635ab39408e1de067a683124eb33942759f50f2bb35d9dbcafacc4e77b","randoli_list_incidents":"sha256:f4350b83293aeb6f51df5cfd29768f8aa2d110b44e4f0186528145c4b20eaadf","randoli_get_incident":"sha256:908342a8089b43be384cc979068d6f1561b9c6a8e843d63d708adeeee94c07a2","randoli_list_monitors":"sha256:6933fb052a60fa125855f99af0046664997b428295f4d77389cf59375505642a","randoli_get_monitor":"sha256:7ab9b4015ef41cf9da201c887f3be25878eb8c8e55d142122057e3171d91b0b0"}'
     {{- with .Values.global.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -32,27 +34,27 @@ spec:
   headers:
     randoli-cluster-id: "${CLUSTER_ID}"
   tools:
-    list_namespaces:  read
-    list_workloads:   read
-    get_workload:     read
-    list_incidents:   read
-    get_incident:     read
-    list_monitors:    read
-    get_monitor:      read
+    randoli_list_namespaces:  read
+    randoli_list_workloads:   read
+    randoli_get_workload:     read
+    randoli_list_incidents:   read
+    randoli_get_incident:     read
+    randoli_list_monitors:    read
+    randoli_get_monitor:      read
   prompt: |
     ## Randoli platform server notes
     Scope: what the Randoli platform has recorded for this cluster only, the one this agent runs in: its namespaces and discovered workloads, its incidents, and the monitors that apply to it. Every tool is read-only. Not for live object state or events (the Kubernetes server), metric series, logs or traces (query those servers directly).
     Can:
-    - this cluster's namespaces: list_namespaces
-    - list workloads, 10 per page, filtered by namespaces, name (substring), health (HEALTHY, DEGRADED, UNHEALTHY, UNKNOWN), environment, runtime (JAVA, NODEJS, PYTHON, GO, JAVASCRIPT, OTHER) and resourceTypes (Deployment, StatefulSet, ...): list_workloads
-    - one workload's details by its serviceId, the full manifest only with includeYaml: get_workload
-    - list incidents, 8 per page, filtered by status (ACTIVE = NEW, ONGOING, IN_PROGRESS; or MITIGATED, RESOLVED, CLOSED), severity (SEV-1 most severe to SEV-5), namespaces, serviceId and free-text search, sorted with orderBy such as lastUpdate:desc: list_incidents
-    - one incident with its root-cause analysis, impact, summaries, links and newest timeline events: get_incident
-    - list the monitors that apply to this cluster (its own, and those for all clusters), newest first, 10 per page, with an optional keyword on the name, and read one by its monitorId: list_monitors, get_monitor
+    - this cluster's namespaces: randoli_list_namespaces
+    - list workloads, 10 per page, filtered by namespaces, name (substring), health (HEALTHY, DEGRADED, UNHEALTHY, UNKNOWN), environment, runtime (JAVA, NODEJS, PYTHON, GO, JAVASCRIPT, OTHER) and resourceTypes (Deployment, StatefulSet, ...): randoli_list_workloads
+    - one workload's details by its serviceId, the full manifest only with includeYaml: randoli_get_workload
+    - list incidents, 8 per page, filtered by status (ACTIVE = NEW, ONGOING, IN_PROGRESS; or MITIGATED, RESOLVED, CLOSED), severity (SEV-1 most severe to SEV-5), namespaces, serviceId and free-text search, sorted with orderBy such as lastUpdate:desc: randoli_list_incidents
+    - one incident with its root-cause analysis, impact, summaries, links and newest timeline events: randoli_get_incident
+    - list the monitors that apply to this cluster (its own, and those for all clusters), newest first, 10 per page, with an optional keyword on the name, and read one by its monitorId: randoli_list_monitors, randoli_get_monitor
     Identifiers: serviceIds, incidentIds and monitorIds come from the list tools; a Kubernetes name, namespace or incident display number is never one of them. No tool takes a cluster id: the cluster is always this one.
     Reading:
     - Page with the nextPage a result gives while hasMore is true; say when a list was cut short.
-    - list_workloads and list_incidents return summaries; read get_workload or get_incident for details.
+    - randoli_list_workloads and randoli_list_incidents return summaries; read randoli_get_workload or randoli_get_incident for details.
     Cannot:
     - read, create, change or delete dashboards
     - change workloads, incidents (status, owner, severity, comments) or monitors
