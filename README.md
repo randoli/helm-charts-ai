@@ -18,6 +18,11 @@
   - [Picking models: provider, family and preset](#picking-models-provider-family-and-preset)
   - [What a model accepts](#what-a-model-accepts)
 - [Further configuration](#further-configuration)
+- [Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off)
+  - [Before you turn it on](#before-you-turn-it-on)
+  - [Turn it on](#turn-it-on)
+  - [Check that it works](#check-that-it-works)
+  - [Turn it off](#turn-it-off)
 - [Every setting](#every-setting)
   - [Credentials and the provider](#credentials-and-the-provider)
   - [Budget](#budget)
@@ -335,6 +340,76 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
 
 - Every setting, with its `values.yaml` key and what it changes, is in [Every setting](#every-setting). The [values.yaml](charts/sre-agent/values.yaml) file holds the defaults
 
+## Turning the tracing overlay on and off
+
+The tracing overlay records each run of the agent, so that the run can be evaluated: spans go to Tempo,
+and the question, the tool outputs and the answer go to Loki. It is off by default.
+
+**Use it in dev only.** It stores the full questions, answers and tool outputs, so never turn it on for a client.
+
+The overlay is a separate image. The OpenTelemetry Operator copies its packages into the agent pod when
+the pod starts, so the agent image itself does not change.
+
+### Before you turn it on
+
+- The cluster has the OpenTelemetry Operator.
+- The agent image is built from `Dockerfile-python` in the `ai-agent` repo. The image built from `Dockerfile`
+  is a compiled binary: it runs normally but ignores the overlay, so there are no traces.
+- The pod can pull the overlay image. Its repository is private, so the `randoli-sre-agent` service account
+  needs a pull secret that can read it. `global.imagePullSecrets` sets it.
+
+### Turn it on
+
+Set these in your values file, then upgrade the release or let Argo CD sync it:
+
+```yaml
+tracingOverlay:
+  enabled: true
+  image: docker.io/randoli/sre-agent-otel-overlay:0.1.0
+```
+
+Set `tracingOverlay.collector` too if your collector is not at `http://randoli-otel-collector`. Give it without
+a port: the overlay sends to 4318.
+
+In the `randoli-agent` umbrella chart, put the same block under `sreAgent:`.
+
+The chart adds an `Instrumentation` resource named `sre-agent-dev` and an annotation on the agent pod that asks
+for it. The pod restarts by itself. If `enabled` is true and `image` is empty, the chart refuses to render.
+
+If `helm upgrade` says that `sre-agent-dev` already exists, it was created by hand. Delete it and upgrade again:
+
+```
+kubectl delete instrumentation sre-agent-dev -n randoli-agents
+```
+
+### Check that it works
+
+The agent pod must have an init container named `opentelemetry-auto-instrumentation-python`:
+
+```
+kubectl get pods -n randoli-agents -o custom-columns='POD:.metadata.name,INIT:.spec.initContainers[*].name' | grep sre-agent
+```
+
+Then run any agent once and look for its `invoke_agent` span in Tempo.
+
+- **No init container:** the operator did not add the overlay when the pod was created. Check that the operator is
+  running, then restart the pod with `kubectl rollout restart deployment/randoli-sre-agent -n randoli-agents`.
+- **The init container is in `ImagePullBackOff`:** the pull secret cannot read the overlay image.
+- **The init container is there but there are no spans:** the agent image is probably the compiled one, or the
+  collector address is wrong.
+
+### Turn it off
+
+```yaml
+tracingOverlay:
+  enabled: false
+```
+
+Upgrade or sync again. The `Instrumentation` resource and the annotation are removed, and the pod restarts without
+the overlay. You can leave `image` set. Traces already stored stay in Tempo and Loki.
+
+The agent's own metrics and audit log work the same with the overlay on or off.
+
 ## Every setting
 
 Each row is one environment variable the agent reads, the `values.yaml` key that sets it, and what it
@@ -508,8 +583,8 @@ One pool per server and credential set. Full detail in the agent repo's `docs/mc
 | `LOG_LOKI_TIMEOUT` | `observability.lokiTimeoutSeconds` | `100` | Timeout on a log query |
 | `TEMPO_TIMEOUT` | `observability.tempoTimeoutSeconds` | `30` | Timeout on a trace query |
 
-Traces of the agent's own runs are for dev only and off by default. They come from an overlay image
-that the OpenTelemetry Operator copies into the agent pod, so the cluster must have the operator:
+The tracing overlay is for dev only and off by default. See
+[Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off).
 
 | Chart value | Default | What it does |
 |---|---|---|
