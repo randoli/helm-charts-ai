@@ -145,11 +145,11 @@ llm:
   # values that have a profile today.
   # See docs/model_profiles.md.
   #
-  # LLM provider: aws (Amazon Bedrock), anthropic (the Anthropic API) or cohere (Cohere's Chat API,
-  # which takes family command).
+  # LLM provider: aws (Amazon Bedrock) or anthropic (the Anthropic API). In dev also cohere (Cohere's
+  # Chat API, which takes family command), with devProfiles true.
   provider: aws
 
-  # -- Model family on the provider: claude on aws and anthropic, command on cohere. Not available yet: nova, mistral, deepseek, qwen and
+  # -- Model family on the provider: claude on aws and anthropic, command on cohere (dev only). Not available yet: nova, mistral, deepseek, qwen and
   # gpt-oss on aws.
   # TODO: test each of those families' models on every route they run on (schema calls, held loop
   # replies, forced tool calls, thinking types, prices), then add their profiles to the
@@ -162,6 +162,11 @@ llm:
   # TODO: test the quality preset's models the same way, then add its profiles and its name to the
   # enum in values.schema.json.
   preset: balanced
+
+  # -- Allow the profiles that are for dev only: cohere / command / balanced. The chart refuses them
+  # while this is false, and the recommendation service serves them only in a dev environment. Leave
+  # it false for a client.
+  devProfiles: false
 
   # -- Seconds one LLM call may take before it is retried.
   callTimeoutSeconds: '120'
@@ -230,18 +235,36 @@ observability:
   # -- Base URL of the Tempo query endpoint used for trace queries.
   tempoUrl: http://randoli-obs-tempo:3200
 
-  # -- OTLP gRPC endpoint of the OpenTelemetry collector the agent exports its
-  # own telemetry to.
+  # -- OTLP gRPC endpoint of the OpenTelemetry collector the agent sends its own
+  # metrics and audit log to (LOG_METRICS_EXPORTERS_ENDPOINT).
   otelExporterEndpoint: http://randoli-otel-collector:4317
 
-  # -- OTLP HTTP endpoint of the OpenTelemetry collector (Traceloop base URL).
-  traceLoopBaseUrl: http://randoli-otel-collector:4318
-
-  # -- Set 'true' to stop the agent exporting its own traces and metrics. Only affects the agent's
+  # -- Set 'true' to stop the agent exporting its own metrics. Only affects the agent's
   # self-telemetry; it still QUERIES Prometheus / Loki / Tempo for investigations either way.
   otelDisabled: 'false'
   lokiTimeoutSeconds: '100'
   tempoTimeoutSeconds: '30'
+
+# ----------------------------------------------------------------------------
+# tracingOverlay: traces of the agent's own runs, for evaluations. Dev only:
+# the questions, answers and tool outputs of every run are stored in Loki, so
+# never turn it on for a client.
+#   * Turn it on:  set enabled to true and image to the overlay image, and use an
+#     agent image built from Dockerfile-python. The cluster must have the
+#     OpenTelemetry Operator, which copies the overlay's packages into the agent
+#     pod when it starts.
+#   * Turn it off: set enabled to false. The Instrumentation resource and the pod
+#     annotation go away, and the agent pod restarts without the overlay.
+# The agent's own metrics and audit log are not affected either way.
+# ----------------------------------------------------------------------------
+tracingOverlay:
+  # -- true traces every run of the agent, false traces none.
+  enabled: false
+  # -- The overlay image, such as docker.io/randoli/sre-agent-otel-overlay:0.1.0. Built from otel-overlay/ in the
+  # ai-agent repo. Required when enabled. The repository is private: the pod needs a pull secret that can read it.
+  image: ""
+  # -- The OpenTelemetry collector, without a port. The overlay sends to its HTTP port, 4318.
+  collector: http://randoli-otel-collector
 
 # ----------------------------------------------------------------------------
 # Control plane

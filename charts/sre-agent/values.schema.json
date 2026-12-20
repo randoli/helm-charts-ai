@@ -12,7 +12,7 @@
             "anthropic",
             "cohere"
           ],
-          "description": "The LLM provider: aws (Amazon Bedrock), anthropic (the Anthropic API) or cohere (Cohere's Chat API)."
+          "description": "The LLM provider: aws (Amazon Bedrock), anthropic (the Anthropic API) or, in dev only, cohere (Cohere's Chat API)."
         },
         "family": {
           "type": "string",
@@ -20,7 +20,7 @@
             "claude",
             "command"
           ],
-          "description": "The model family on the provider: claude on aws and anthropic, command on cohere. Only families with a model profile are listed."
+          "description": "The model family on the provider: claude on aws and anthropic, command on cohere, in dev only. Only families with a model profile are listed."
         },
         "preset": {
           "type": "string",
@@ -28,6 +28,10 @@
             "balanced"
           ],
           "description": "The preset within the family. Only presets with a model profile are listed."
+        },
+        "devProfiles": {
+          "type": "boolean",
+          "description": "Allow the profiles that are for dev only: cohere / command / balanced."
         }
       },
       "required": [

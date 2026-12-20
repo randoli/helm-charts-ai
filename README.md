@@ -34,7 +34,7 @@
 
 ## Prerequisites
 1) Before installing the SRE agent, install the [Randoli agent](https://github.com/randoli/helm-charts)
-2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. For the Anthropic API it holds `ANTHROPIC_API_KEY`, and for Cohere `COHERE_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
+2) Create a secret named `randoli-sre-agent-secret` in the `randoli-agents` namespace that holds your LLM provider's credentials. For Amazon Bedrock, the default, it holds `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. For the Anthropic API it holds `ANTHROPIC_API_KEY`. Only the keys of the provider in use are loaded into the agent. See [The LLM provider](#the-llm-provider). Example for Bedrock:
 
 ```yaml
 apiVersion: v1
@@ -235,14 +235,14 @@ per agent, and the toolset dump lists every tool the agent bound, tagged by orig
 ### The LLM provider
 
 `llm.provider` decides where every model call goes: `aws` for Amazon Bedrock, the default,
-`anthropic` for the Anthropic API, or `cohere` for Cohere's Chat API. Any other value stops the agent at start with a log line that
+or `anthropic` for the Anthropic API. In dev it can also be `cohere`, for Cohere's Chat API. Any other value stops the agent at start with a log line that
 lists the valid providers.
 
 | `llm.provider` | Serves | Credentials it reads |
 |---|---|---|
 | `aws` | Claude on Amazon Bedrock, through the Converse API | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, all from the secret |
 | `anthropic` | Claude on the Anthropic API | `ANTHROPIC_API_KEY` |
-| `cohere` | Command A+ on Cohere's Chat API | `COHERE_API_KEY` |
+| `cohere`, dev only | Command A+ on Cohere's Chat API | `COHERE_API_KEY` |
 
 Put the provider's keys in the secret named by `llm.credentialsSecretName`
 (`randoli-sre-agent-secret`). The chart does not create it. The chart checks `llm.provider` first
@@ -262,7 +262,7 @@ the chat title. On `cohere` the family is `command`, and Command A+ runs every r
 |---|---|---|---|---|
 | `aws` | `claude` | `balanced` | `us.anthropic.claude-sonnet-5-5` | `us.anthropic.claude-haiku-5-5` |
 | `anthropic` | `claude` | `balanced` | `claude-sonnet-5-5` | `claude-haiku-5-5` |
-| `cohere` | `command` | `balanced` | `command-a-plus-05-2026` | `command-a-plus-05-2026` |
+| `cohere`, dev only | `command` | `balanced` | `command-a-plus-05-2026` | `command-a-plus-05-2026` |
 
 The chart has no per-role model keys. To switch provider, put the new provider's keys in the
 credentials secret and set `llm.provider`:
@@ -271,10 +271,11 @@ credentials secret and set `llm.provider`:
 helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=anthropic
 ```
 
-Cohere also needs its family, since `claude` has no Cohere profile:
+Cohere is for dev only. The chart refuses it unless `llm.devProfiles` is true, and the recommendation service
+serves its profile only in a dev environment. It also needs its family, since `claude` has no Cohere profile:
 
 ```
-helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=cohere --set llm.family=command
+helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.devProfiles=true --set llm.provider=cohere --set llm.family=command
 ```
 
 Every role, the credentials per provider and the switch step by step are in
@@ -313,7 +314,6 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
   --set mcpServers.loki.lokiUrl=http://my-loki:3100 \
   --set observability.tempoUrl=http://my-tempo:3200 \
   --set observability.otelExporterEndpoint=http://my-otel-collector:4317 \
-  --set observability.traceLoopBaseUrl=http://my-otel-collector:4318 \
   --set dataPlane.agentCallbackUrl=http://my-agent:8080/ \
   --set dataPlane.dbHost=my-postgres.my-namespace.svc \
   --set dataPlane.dbSslMode=require \
@@ -343,9 +343,9 @@ chart ships.
 
 A handful of variables are not settable because the chart fixes them:
 `LOG_PROVIDER` (`loki`), `TRACE_PROVIDER` (`tempo`), `OTEL_SERVICE_NAME` (`randoli-sre-agent`),
-`OTEL_EXPORTER_OTLP_PROTOCOL` (`grpc`), `RUNNING_IN_KUBERNETES` (`true`),
+`RUNNING_IN_KUBERNETES` (`true`),
 `TOOL_RESULT_STORAGE_PATH` (`/var/lib/sre-agent/tool_results`, the mounted `emptyDir`),
-`TRACELOOP_TRACE_CONTENT` (`false`), `OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT` (`1000`),
+`OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT` (`1000`),
 `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` (`100000`) and `OTEL_SPAN_EVENT_COUNT_LIMIT` (`256`).
 
 ### Credentials and the provider
@@ -354,7 +354,7 @@ These have no safe default. The agent cannot start without them.
 
 | Variable | Chart value | Default | What it does |
 |---|---|---|---|
-| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock), `anthropic` (the Anthropic API) or `cohere` (Cohere's Chat API, with `llm.family` `command`). See [docs/model_profiles.md](docs/model_profiles.md) |
+| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock), `anthropic` (the Anthropic API) or, in dev only, `cohere` (Cohere's Chat API, with `llm.family` `command` and `llm.devProfiles` true). See [docs/model_profiles.md](docs/model_profiles.md) |
 | `MODEL_FAMILY` | `llm.family` | `claude` | The model family of the profile: `claude` |
 | `MODEL_PRESET` | `llm.preset` | `balanced` | The preset of the profile: `balanced` |
 | `AWS_REGION` | key `AWS_REGION` of `llm.credentialsSecretName` | | Bedrock region, read when `llm.provider` is `aws`. Required, with no default |
@@ -502,12 +502,20 @@ One pool per server and credential set. Full detail in the agent repo's `docs/mc
 
 | Variable | Chart value | Default | What it does |
 |---|---|---|---|
-| `OTEL_DISABLED` | `observability.otelDisabled` | `false` | Turns the agent's own tracing and metrics export off |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability.otelExporterEndpoint` | `http://randoli-otel-collector:4317` | Where spans and metrics go |
-| `TRACELOOP_BASE_URL` | `observability.traceLoopBaseUrl` | `http://randoli-otel-collector:4318` | Where the LLM instrumentation sends its spans. Read by the Traceloop SDK, not by the agent |
+| `LOG_METRICS_EXPORTERS_ENDPOINT` | `observability.otelExporterEndpoint` | `http://randoli-otel-collector:4317` | Where the agent's own metrics and audit log go, over gRPC |
+| `OTEL_METRICS_DISABLED` | `observability.otelDisabled` | `false` | Turns the agent's own metrics export off |
 | `LOG_LEVEL` | `logLevel` | `INFO` | Log level for the agent's own logs |
 | `LOG_LOKI_TIMEOUT` | `observability.lokiTimeoutSeconds` | `100` | Timeout on a log query |
 | `TEMPO_TIMEOUT` | `observability.tempoTimeoutSeconds` | `30` | Timeout on a trace query |
+
+Traces of the agent's own runs are for dev only and off by default. They come from an overlay image
+that the OpenTelemetry Operator copies into the agent pod, so the cluster must have the operator:
+
+| Chart value | Default | What it does |
+|---|---|---|
+| `tracingOverlay.enabled` | `false` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts |
+| `tracingOverlay.image` | empty | The overlay image. Required when enabled |
+| `tracingOverlay.collector` | `http://randoli-otel-collector` | The collector, without a port. The overlay sends to 4318 |
 
 ### Models
 

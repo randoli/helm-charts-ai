@@ -23,12 +23,13 @@
 
 ## <u>1 What you configure</u>
 
-Three chart values pick the agent's model profile. They are the only model settings in the chart.
+Three chart values pick the agent's model profile. They are the only model settings in the
+chart, next to `llm.devProfiles`, which allows the dev-only ones (3.3).
 
 | Chart key | Env var in the pod | Values today | Default |
 |---|---|---|---|
-| `llm.provider` | `LLM_PROVIDER` | `aws` (Amazon Bedrock), `anthropic` (the Anthropic API), `cohere` (Cohere's Chat API) | `aws` |
-| `llm.family` | `MODEL_FAMILY` | `claude` (on `aws` and `anthropic`), `command` (on `cohere`) | `claude` |
+| `llm.provider` | `LLM_PROVIDER` | `aws` (Amazon Bedrock), `anthropic` (the Anthropic API); in dev only, `cohere` (Cohere's Chat API) | `aws` |
+| `llm.family` | `MODEL_FAMILY` | `claude` (on `aws` and `anthropic`), `command` (on `cohere`, dev only) | `claude` |
 | `llm.preset` | `MODEL_PRESET` | `balanced` | `balanced` |
 
 - Each combination maps to one profile. The profile holds every flag the agent needs for its models.
@@ -54,7 +55,7 @@ The chart does not create the Secret.
 |---|---|---|
 | `aws` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | none |
 | `anthropic` | `ANTHROPIC_API_KEY` | none |
-| `cohere` | `COHERE_API_KEY` | none |
+| `cohere`, dev only | `COHERE_API_KEY` | none |
 
 - Any other key in the Secret is not loaded.
 - A missing key stops the pod at rollout with `CreateContainerConfigError`, naming the Secret and key.
@@ -86,6 +87,9 @@ report each one fills in) and a low reasoning model on compaction summaries and 
 <br>
 
 ### <u>3.3 cohere</u>
+
+**Dev only.** The chart refuses it unless `llm.devProfiles` is true, and the recommendation service serves this
+profile only in a dev environment.
 
 | `llm.provider` | `llm.family` | `llm.preset` | Agent loops | Compaction and chat title |
 |---|---|---|---|---|
@@ -228,12 +232,12 @@ kubectl -n randoli-agents create secret generic randoli-sre-agent-secret \
 helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=anthropic
 ```
 
-Cohere, with its key in the credentials Secret and its family set:
+Cohere, in dev only, with its key in the credentials Secret and its family set:
 
 ```
 kubectl -n randoli-agents create secret generic randoli-sre-agent-secret \
   --from-literal=COHERE_API_KEY=<your-api-key>
-helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=cohere --set llm.family=command
+helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.devProfiles=true --set llm.provider=cohere --set llm.family=command
 ```
 
 A values file:

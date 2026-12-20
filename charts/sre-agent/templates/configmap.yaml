@@ -34,11 +34,10 @@ data:
   KEYCLOAK_TIMEOUT_S: '{{ .Values.keycloak.timeoutSeconds }}'
   KEYCLOAK_REFRESH_MARGIN_S: '{{ .Values.keycloak.refreshMarginSeconds }}'
   LOG_LOKI_URL: '{{ tpl .Values.observability.lokiUrl . }}'
+  LOG_METRICS_EXPORTERS_ENDPOINT: '{{ tpl .Values.observability.otelExporterEndpoint . }}'
   LOG_PROVIDER : loki
   MCP_MAX_ITERATIONS : '{{ .Values.analysis.maxIterationsMCP }}'
-  OTEL_EXPORTER_OTLP_ENDPOINT:  '{{ tpl .Values.observability.otelExporterEndpoint . }}'
-  OTEL_EXPORTER_OTLP_PROTOCOL : grpc
-  OTEL_DISABLED: '{{ .Values.observability.otelDisabled }}'
+  OTEL_METRICS_DISABLED: '{{ .Values.observability.otelDisabled }}'
   OTEL_SERVICE_NAME: randoli-sre-agent
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT : '1000'
   OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT : '100000'
@@ -47,8 +46,6 @@ data:
   RCA_INVESTIGATOR_MAX_ITERATIONS : '{{ .Values.analysis.maxIterationsRCA }}'
   RCA_MIN_CONFIDENCE_FOR_FIXES : '{{ .Values.analysis.minConfidenceForFixesRCA }}'
   RUNNING_IN_KUBERNETES: 'true'
-  TRACELOOP_BASE_URL: '{{ tpl .Values.observability.traceLoopBaseUrl . }}'
-  TRACELOOP_TRACE_CONTENT: 'false'
   TEMPO_URL: '{{ tpl .Values.observability.tempoUrl . }}'
   TRACE_PROVIDER : tempo
 
