@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "llm": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "aws",
+            "anthropic",
+            "cohere"
+          ],
+          "description": "The LLM provider: aws (Amazon Bedrock), anthropic (the Anthropic API) or, in dev only, cohere (Cohere's Chat API)."
+        },
+        "family": {
+          "type": "string",
+          "enum": [
+            "claude",
+            "command"
+          ],
+          "description": "The model family on the provider: claude on aws and anthropic, command on cohere, in dev only. Only families with a model profile are listed."
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "balanced"
+          ],
+          "description": "The preset within the family. Only presets with a model profile are listed."
+        },
+        "devProfiles": {
+          "type": "boolean",
+          "description": "Allow the profiles that are for dev only: cohere / command / balanced."
+        }
+      },
+      "required": [
+        "provider",
+        "family",
+        "preset"
+      ]
+    }
+  }
+}

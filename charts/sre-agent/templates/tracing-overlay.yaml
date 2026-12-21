@@ -1,0 +1,29 @@
+{{- /* Traces of the agent's own runs, dev only. tracingOverlay.enabled turns it on and off; see values.yaml. */ -}}
+{{- if .Values.tracingOverlay.enabled }}
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: sre-agent-dev
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  exporter:
+    endpoint: {{ .Values.tracingOverlay.collector }}:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_always_on
+  python:
+    image: {{ required "tracingOverlay.image is required when tracingOverlay.enabled is true" .Values.tracingOverlay.image }}
+    env:
+      - name: OTEL_METRICS_EXPORTER
+        value: none
+      - name: OTEL_LOGS_EXPORTER
+        value: none
+      - name: OTEL_PYTHON_DISABLED_INSTRUMENTATIONS
+        value: mcp,logging,threading,urllib3,sqlalchemy,anthropic,boto3,sagemaker,openai
+      - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
+        value: /health,/metrics
+      - name: TRACELOOP_TRACE_CONTENT     # read by the LangChain package: no prompt text on its spans
+        value: "false"
+{{- end }}
