@@ -248,7 +248,8 @@ observability:
 # ----------------------------------------------------------------------------
 # tracingOverlay: traces of the agent's own runs, for evaluations. Dev only:
 # the questions, answers and tool outputs of every run are stored in Loki, so
-# never turn it on for a client.
+# never leave it on for a client. It is ON by default in this chart version so
+# that dev clusters get it; whoever releases to production sets enabled to false.
 #   * Turn it on:  set enabled to true, image to the overlay image and
 #     agentImage to an agent image built from Dockerfile-python. The cluster
 #     must have the OpenTelemetry Operator, which copies the overlay's packages
@@ -261,15 +262,15 @@ observability:
 # The agent's own metrics and audit log are not affected either way.
 # ----------------------------------------------------------------------------
 tracingOverlay:
-  # -- true traces every run of the agent, false traces none.
-  enabled: false
+  # -- true traces every run of the agent, false traces none. Set to false for a production release.
+  enabled: true
   # -- The overlay image, such as docker.io/randoli/sre-agent-otel-overlay:0.1.1. Built from otel-overlay/ in the
   # ai-agent repo. Required when enabled.
-  image: ""
+  image: docker.io/randoli/sre-agent-otel-overlay:0.1.1
   # -- The agent image the pod runs while the overlay is on, in place of image.repository and image.tag, such as
   # docker.io/randoli/ai-agent:0.1.1-python. It must be built from Dockerfile-python: the released image is a compiled
   # binary and ignores the overlay. Required when enabled.
-  agentImage: ""
+  agentImage: docker.io/randoli/ai-agent:0.1.1-python
   # -- The OpenTelemetry collector, without a port. The overlay sends to its HTTP port, 4318.
   collector: http://randoli-otel-collector
 

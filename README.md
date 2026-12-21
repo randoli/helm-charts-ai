@@ -343,9 +343,11 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
 ## Turning the tracing overlay on and off
 
 The tracing overlay records each run of the agent, so that the run can be evaluated: spans go to Tempo,
-and the question, the tool outputs and the answer go to Loki. It is off by default.
+and the question, the tool outputs and the answer go to Loki. In this chart version it is **on by default**, with the dev
+images named in `values.yaml`.
 
-**Use it in dev only.** It stores the full questions, answers and tool outputs, so never turn it on for a client.
+**Use it in dev only.** It stores the full questions, answers and tool outputs, so never leave it on for a client: a
+production release sets `tracingOverlay.enabled` to `false`.
 
 The overlay is a separate image. The OpenTelemetry Operator copies its packages into the agent pod when
 the pod starts, so the agent image itself does not change.
@@ -370,10 +372,9 @@ the pod starts, so the agent image itself does not change.
 
 ### Turn it on
 
-Set these in the values the cluster is installed with, then upgrade the release or let Argo CD sync it. On a cluster
-Argo CD installs, that is the values file of its Application, not this chart: for dev1 it is in the `infra-cluster-lower`
-repo. The chart's own default is off, so a sync with the default values turns the overlay off, including one that was
-set up by hand before.
+The defaults already turn it on. To use other images, or to turn it on where a values file had turned it off, set these
+in the values the cluster is installed with, then upgrade the release or let Argo CD sync it. On a cluster Argo CD
+installs, that is the values file of its Application, not this chart: for dev1 it is in the `infra-cluster-lower` repo.
 
 ```yaml
 tracingOverlay:
@@ -601,14 +602,14 @@ One pool per server and credential set. Full detail in the agent repo's `docs/mc
 | `LOG_LOKI_TIMEOUT` | `observability.lokiTimeoutSeconds` | `100` | Timeout on a log query |
 | `TEMPO_TIMEOUT` | `observability.tempoTimeoutSeconds` | `30` | Timeout on a trace query |
 
-The tracing overlay is for dev only and off by default. See
+The tracing overlay is for dev only and on by default in this chart version. See
 [Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off).
 
 | Chart value | Default | What it does |
 |---|---|---|
-| `tracingOverlay.enabled` | `false` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts |
-| `tracingOverlay.image` | empty | The overlay image. Required when enabled |
-| `tracingOverlay.agentImage` | empty | The agent image the pod runs while the overlay is on, built from `Dockerfile-python`. Required when enabled |
+| `tracingOverlay.enabled` | `true` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts. Set to `false` for production |
+| `tracingOverlay.image` | `docker.io/randoli/sre-agent-otel-overlay:0.1.1` | The overlay image. Required when enabled |
+| `tracingOverlay.agentImage` | `docker.io/randoli/ai-agent:0.1.1-python` | The agent image the pod runs while the overlay is on, built from `Dockerfile-python`. Required when enabled |
 | `tracingOverlay.collector` | `http://randoli-otel-collector` | The collector, without a port. The overlay sends to 4318 |
 
 ### Models
