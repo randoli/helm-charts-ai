@@ -361,12 +361,19 @@ the pod starts, so the agent image itself does not change.
   sed 's/__REVISION__/<branch>/; s/__TAG__/<tag>/g' otel-overlay/pipelinerun.yaml | kubectl create -f -
   ```
 
+  That pushes `docker.io/randoli/ai-agent:<tag>-python` and `docker.io/randoli/sre-agent-otel-overlay:<tag>`. Build
+  both from the same branch in the same run, so the overlay's packages match the agent's, and build them again whenever
+  the agent's `requirements.txt` changes.
+
 - The pod can pull both. Both repositories are private, so the `randoli-sre-agent` service account needs a pull
   secret that can read them. `global.imagePullSecrets` sets it.
 
 ### Turn it on
 
-Set these in your values file, then upgrade the release or let Argo CD sync it:
+Set these in the values the cluster is installed with, then upgrade the release or let Argo CD sync it. On a cluster
+Argo CD installs, that is the values file of its Application, not this chart: for dev1 it is in the `infra-cluster-lower`
+repo. The chart's own default is off, so a sync with the default values turns the overlay off, including one that was
+set up by hand before.
 
 ```yaml
 tracingOverlay:
@@ -385,7 +392,8 @@ In the `randoli-agent` umbrella chart, put the same block under `sreAgent:`.
 The chart adds an `Instrumentation` resource named `sre-agent-dev` and an annotation on the agent pod that asks
 for it. The pod restarts by itself. If `enabled` is true and `image` or `agentImage` is empty, the chart refuses to render.
 
-If `helm upgrade` says that `sre-agent-dev` already exists, it was created by hand. Delete it and upgrade again:
+If an `Instrumentation` named `sre-agent-dev` was created by hand before, Argo CD takes it over on the first sync and
+replaces it with the chart's. A plain `helm upgrade` refuses instead, saying it already exists: delete it and upgrade again.
 
 ```
 kubectl delete instrumentation sre-agent-dev -n randoli-agents
@@ -403,7 +411,8 @@ Then run any agent once and look for its `invoke_agent` span in Tempo.
 
 - **No init container:** the operator did not add the overlay when the pod was created. Check that the operator is
   running, then restart the pod with `kubectl rollout restart deployment/randoli-sre-agent -n randoli-agents`.
-- **The init container is in `ImagePullBackOff`:** the pull secret cannot read the overlay image.
+- **The init container or the agent container is in `ImagePullBackOff`:** the pull secret cannot read that image. Both
+  repositories are private.
 - **The init container is there but there are no spans:** check that the pod runs `agentImage` and not the released
   image, then the collector address.
 
