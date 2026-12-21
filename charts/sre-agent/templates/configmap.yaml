@@ -82,8 +82,8 @@ data:
   AGENT_TOOL_CONCURRENCY: '{{ .Values.analysis.toolConcurrency }}'
   # The most tool calls one loop reply runs; calls past it are answered as not run.
   MAX_TOOL_CALLS_PER_ITERATION: '{{ .Values.analysis.maxToolCallsPerIteration }}'
-  # Where the live step line comes from. Options: 'reply_text' (default, longer free-form lines) or
-  # 'report_progress' (a progress tool, one to five sentences). Empty or unknown means 'reply_text'.
+  # Where the live step line comes from. Options: 'report_progress' (chart default, a progress tool, one to five
+  # sentences) or 'reply_text' (longer free-form lines). Empty or unknown means 'reply_text'.
   AGENT_PROGRESS_MODE: '{{ .Values.analysis.progressMode | default "reply_text" }}'
 
   # '1h' keeps the cached prompt prefix warm across a whole run. Empty means the 5-minute default.

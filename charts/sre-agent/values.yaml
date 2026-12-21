@@ -86,10 +86,10 @@ analysis:
   maxToolCallsPerIteration: '5'
   # -- Where the chat's live step line (the progress text the UI shows while the agent works) comes from.
   # Options:
-  #   'reply_text'      (default) the text the model writes before its tool calls; longer, free-form lines.
-  #   'report_progress' a progress tool the model calls in every step; one to five short sentences.
+  #   'report_progress' (chart default) a progress tool the model calls in every step; one to five short sentences.
+  #   'reply_text'      the text the model writes before its tool calls; longer, free-form lines.
   # An empty or unknown value is treated as 'reply_text'. The prompts carry only the chosen mode's instruction.
-  progressMode: 'reply_text'
+  progressMode: 'report_progress'
   toolTransientRetries: '2'
   # -- One tool result an agent reads whole is at most this share of the model's window, in percent,
   # and at most toolResultMaxTokens. A larger result is saved to a file in the pod, and the agent
@@ -249,10 +249,13 @@ observability:
 # tracingOverlay: traces of the agent's own runs, for evaluations. Dev only:
 # the questions, answers and tool outputs of every run are stored in Loki, so
 # never turn it on for a client.
-#   * Turn it on:  set enabled to true and image to the overlay image, and use an
-#     agent image built from Dockerfile-python. The cluster must have the
-#     OpenTelemetry Operator, which copies the overlay's packages into the agent
-#     pod when it starts.
+#   * Turn it on:  set enabled to true, image to the overlay image and
+#     agentImage to an agent image built from Dockerfile-python. The cluster
+#     must have the OpenTelemetry Operator, which copies the overlay's packages
+#     into the agent pod when it starts.
+#   * Both images are built by hand with the manual pipeline sre-agent-python,
+#     from otel-overlay/pipelinerun.yaml in the ai-agent repo. Both repos are
+#     private: global.imagePullSecrets must hold a secret that can pull them.
 #   * Turn it off: set enabled to false. The Instrumentation resource and the pod
 #     annotation go away, and the agent pod restarts without the overlay.
 # The agent's own metrics and audit log are not affected either way.
@@ -260,9 +263,13 @@ observability:
 tracingOverlay:
   # -- true traces every run of the agent, false traces none.
   enabled: false
-  # -- The overlay image, such as docker.io/randoli/sre-agent-otel-overlay:0.1.0. Built from otel-overlay/ in the
-  # ai-agent repo. Required when enabled. The repository is private: the pod needs a pull secret that can read it.
+  # -- The overlay image, such as docker.io/randoli/sre-agent-otel-overlay:0.1.1. Built from otel-overlay/ in the
+  # ai-agent repo. Required when enabled.
   image: ""
+  # -- The agent image the pod runs while the overlay is on, in place of image.repository and image.tag, such as
+  # docker.io/randoli/ai-agent:0.1.1-python. It must be built from Dockerfile-python: the released image is a compiled
+  # binary and ignores the overlay. Required when enabled.
+  agentImage: ""
   # -- The OpenTelemetry collector, without a port. The overlay sends to its HTTP port, 4318.
   collector: http://randoli-otel-collector
 
