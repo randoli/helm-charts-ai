@@ -18,6 +18,11 @@
   - [Picking models: provider, family and preset](#picking-models-provider-family-and-preset)
   - [What a model accepts](#what-a-model-accepts)
 - [Further configuration](#further-configuration)
+- [Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off)
+  - [Before you turn it on](#before-you-turn-it-on)
+  - [Turn it on](#turn-it-on)
+  - [Check that it works](#check-that-it-works)
+  - [Turn it off](#turn-it-off)
 - [Every setting](#every-setting)
   - [Credentials and the provider](#credentials-and-the-provider)
   - [Budget](#budget)
@@ -234,38 +239,48 @@ per agent, and the toolset dump lists every tool the agent bound, tagged by orig
 
 ### The LLM provider
 
-`llm.provider` decides where every model call goes: `aws` for Amazon Bedrock, the default, or
-`anthropic` for the Anthropic API. Any other value stops the agent at start with a log line that
+`llm.provider` decides where every model call goes: `aws` for Amazon Bedrock, the default,
+or `anthropic` for the Anthropic API. In dev it can also be `cohere`, for Cohere's Chat API. Any other value stops the agent at start with a log line that
 lists the valid providers.
 
 | `llm.provider` | Serves | Credentials it reads |
 |---|---|---|
 | `aws` | Claude on Amazon Bedrock, through the Converse API | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, all from the secret |
 | `anthropic` | Claude on the Anthropic API | `ANTHROPIC_API_KEY` |
+| `cohere`, dev only | Command A+ on Cohere's Chat API | `COHERE_API_KEY` |
 
 Put the provider's keys in the secret named by `llm.credentialsSecretName`
 (`randoli-sre-agent-secret`). The chart does not create it. The chart checks `llm.provider` first
 and loads only that provider's keys from the secret, by name; any other key in it is not loaded. A
 key the provider needs that is missing stops the pod with `CreateContainerConfigError`. For `aws`,
-for `aws` the secret must also hold `AWS_REGION`, and a missing key stops the pod the same way; for `anthropic` no region is read.
+the secret must also hold `AWS_REGION`; for `anthropic` and `cohere` no region is read.
 
 ### Picking models: provider, family and preset
 
 Three values pick the agent's model profile: `llm.provider`, `llm.family` and `llm.preset`. Each is an
 enum in `values.schema.json` holding only the values that have a profile today, so the chart refuses
-any other value. Today each provider has one profile, family `claude` and preset `balanced`: Sonnet
-5.5 runs every agent loop, and Haiku 5.5 runs compaction summaries and the chat title.
+any other value. Today each provider has one profile with preset `balanced`. On `aws` and `anthropic`
+the family is `claude`: Sonnet 5.5 runs every agent loop, and Haiku 5.5 runs compaction summaries and
+the chat title. On `cohere` the family is `command`, and Command A+ runs every role.
 
 | `llm.provider` | `llm.family` | `llm.preset` | Agent loops | Compaction and chat title |
 |---|---|---|---|---|
 | `aws` | `claude` | `balanced` | `us.anthropic.claude-sonnet-5-5` | `us.anthropic.claude-haiku-5-5` |
 | `anthropic` | `claude` | `balanced` | `claude-sonnet-5-5` | `claude-haiku-5-5` |
+| `cohere`, dev only | `command` | `balanced` | `command-a-plus-05-2026` | `command-a-plus-05-2026` |
 
 The chart has no per-role model keys. To switch provider, put the new provider's keys in the
 credentials secret and set `llm.provider`:
 
 ```
 helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.provider=anthropic
+```
+
+Cohere is for dev only. The chart refuses it unless `llm.devProfiles` is true, and the recommendation service
+serves its profile only in a dev environment. It also needs its family, since `claude` has no Cohere profile:
+
+```
+helm upgrade sre-agent randoli/sre-agent -n randoli-agents --set llm.devProfiles=true --set llm.provider=cohere --set llm.family=command
 ```
 
 Every role, the credentials per provider and the switch step by step are in
@@ -304,7 +319,6 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
   --set mcpServers.loki.lokiUrl=http://my-loki:3100 \
   --set observability.tempoUrl=http://my-tempo:3200 \
   --set observability.otelExporterEndpoint=http://my-otel-collector:4317 \
-  --set observability.traceLoopBaseUrl=http://my-otel-collector:4318 \
   --set dataPlane.agentCallbackUrl=http://my-agent:8080/ \
   --set dataPlane.dbHost=my-postgres.my-namespace.svc \
   --set dataPlane.dbSslMode=require \
@@ -326,6 +340,95 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
 
 - Every setting, with its `values.yaml` key and what it changes, is in [Every setting](#every-setting). The [values.yaml](charts/sre-agent/values.yaml) file holds the defaults
 
+## Turning the tracing overlay on and off
+
+The tracing overlay records each run of the agent, so that the run can be evaluated: spans go to Tempo,
+and the question, the tool outputs and the answer go to Loki. In this chart version it is **on by default**, with the dev
+images named in `values.yaml`.
+
+**Use it in dev only.** It stores the full questions, answers and tool outputs, so never leave it on for a client: a
+production release sets `tracingOverlay.enabled` to `false`.
+
+The overlay is a separate image. The OpenTelemetry Operator copies its packages into the agent pod when
+the pod starts, so the agent image itself does not change.
+
+### Before you turn it on
+
+- The cluster has the OpenTelemetry Operator.
+- Both images exist: the overlay, and the agent built from `Dockerfile-python`. The released agent image is a compiled
+  binary: it runs normally but ignores the overlay, so there are no traces. Build both with the manual pipeline
+  `sre-agent-python` in `app-insights-dev1`, from `otel-overlay/pipelinerun.yaml` in the `ai-agent` repo:
+
+  ```
+  sed 's/__REVISION__/<branch>/; s/__TAG__/<tag>/g' otel-overlay/pipelinerun.yaml | kubectl create -f -
+  ```
+
+  That pushes `docker.io/randoli/ai-agent:<tag>-python` and `docker.io/randoli/sre-agent-otel-overlay:<tag>`. Build
+  both from the same branch in the same run, so the overlay's packages match the agent's, and build them again whenever
+  the agent's `requirements.txt` changes.
+
+- The pod can pull both. Both repositories are private, so the `randoli-sre-agent` service account needs a pull
+  secret that can read them. `global.imagePullSecrets` sets it.
+
+### Turn it on
+
+The defaults already turn it on. To use other images, or to turn it on where a values file had turned it off, set these
+in the values the cluster is installed with, then upgrade the release or let Argo CD sync it. On a cluster Argo CD
+installs, that is the values file of its Application, not this chart: for dev1 it is in the `infra-cluster-lower` repo.
+
+```yaml
+tracingOverlay:
+  enabled: true
+  image: docker.io/randoli/sre-agent-otel-overlay:0.1.1
+  agentImage: docker.io/randoli/ai-agent:0.1.1-python
+```
+
+While the overlay is on, the pod runs `agentImage` and ignores `image.repository` and `image.tag`.
+
+Set `tracingOverlay.collector` too if your collector is not at `http://randoli-otel-collector`. Give it without
+a port: the overlay sends to 4318.
+
+In the `randoli-agent` umbrella chart, put the same block under `sreAgent:`.
+
+The chart adds an `Instrumentation` resource named `sre-agent-dev` and an annotation on the agent pod that asks
+for it. The pod restarts by itself. If `enabled` is true and `image` or `agentImage` is empty, the chart refuses to render.
+
+If an `Instrumentation` named `sre-agent-dev` was created by hand before, Argo CD takes it over on the first sync and
+replaces it with the chart's. A plain `helm upgrade` refuses instead, saying it already exists: delete it and upgrade again.
+
+```
+kubectl delete instrumentation sre-agent-dev -n randoli-agents
+```
+
+### Check that it works
+
+The agent pod must have an init container named `opentelemetry-auto-instrumentation-python`:
+
+```
+kubectl get pods -n randoli-agents -o custom-columns='POD:.metadata.name,INIT:.spec.initContainers[*].name' | grep sre-agent
+```
+
+Then run any agent once and look for its `invoke_agent` span in Tempo.
+
+- **No init container:** the operator did not add the overlay when the pod was created. Check that the operator is
+  running, then restart the pod with `kubectl rollout restart deployment/randoli-sre-agent -n randoli-agents`.
+- **The init container or the agent container is in `ImagePullBackOff`:** the pull secret cannot read that image. Both
+  repositories are private.
+- **The init container is there but there are no spans:** check that the pod runs `agentImage` and not the released
+  image, then the collector address.
+
+### Turn it off
+
+```yaml
+tracingOverlay:
+  enabled: false
+```
+
+Upgrade or sync again. The `Instrumentation` resource and the annotation are removed, and the pod restarts without
+the overlay, on `image.repository` and `image.tag` again. You can leave `image` and `agentImage` set. Traces already stored stay in Tempo and Loki.
+
+The agent's own metrics and audit log work the same with the overlay on or off.
+
 ## Every setting
 
 Each row is one environment variable the agent reads, the `values.yaml` key that sets it, and what it
@@ -334,9 +437,9 @@ chart ships.
 
 A handful of variables are not settable because the chart fixes them:
 `LOG_PROVIDER` (`loki`), `TRACE_PROVIDER` (`tempo`), `OTEL_SERVICE_NAME` (`randoli-sre-agent`),
-`OTEL_EXPORTER_OTLP_PROTOCOL` (`grpc`), `RUNNING_IN_KUBERNETES` (`true`),
+`RUNNING_IN_KUBERNETES` (`true`),
 `TOOL_RESULT_STORAGE_PATH` (`/var/lib/sre-agent/tool_results`, the mounted `emptyDir`),
-`TRACELOOP_TRACE_CONTENT` (`false`), `OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT` (`1000`),
+`OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT` (`1000`),
 `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` (`100000`) and `OTEL_SPAN_EVENT_COUNT_LIMIT` (`256`).
 
 ### Credentials and the provider
@@ -345,7 +448,7 @@ These have no safe default. The agent cannot start without them.
 
 | Variable | Chart value | Default | What it does |
 |---|---|---|---|
-| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock) or `anthropic` (the Anthropic API). See [docs/model_profiles.md](docs/model_profiles.md) |
+| `LLM_PROVIDER` | `llm.provider` | `aws` | Which provider's profile the agent uses: `aws` (Amazon Bedrock), `anthropic` (the Anthropic API) or, in dev only, `cohere` (Cohere's Chat API, with `llm.family` `command` and `llm.devProfiles` true). See [docs/model_profiles.md](docs/model_profiles.md) |
 | `MODEL_FAMILY` | `llm.family` | `claude` | The model family of the profile: `claude` |
 | `MODEL_PRESET` | `llm.preset` | `balanced` | The preset of the profile: `balanced` |
 | `AWS_REGION` | key `AWS_REGION` of `llm.credentialsSecretName` | | Bedrock region, read when `llm.provider` is `aws`. Required, with no default |
@@ -408,7 +511,7 @@ These have no safe default. The agent cannot start without them.
 | `RCA_MIN_CONFIDENCE_FOR_FIXES` | `analysis.minConfidenceForFixesRCA` | `8` | On the 1 to 9 scale, the lowest RCA confidence that still carries fixes. Below it the report drops them |
 | `AGENT_TOOL_CONCURRENCY` | `analysis.toolConcurrency` | `8` | Tool calls one step runs at once. Keep it at or below `TOOL_POOL_WORKERS` |
 | `MAX_TOOL_CALLS_PER_ITERATION` | `analysis.maxToolCallsPerIteration` | `5` | Tool calls one reply may run. The model is told the limit, and calls past it are not run. `0` means no limit |
-| `AGENT_PROGRESS_MODE` | `analysis.progressMode` | `reply_text` | Where the chat's live step line comes from: `reply_text` takes the text the model writes before its tool calls, `report_progress` binds a progress tool the model calls in every step (one to five sentences). The prompts carry only the chosen mode's instruction |
+| `AGENT_PROGRESS_MODE` | `analysis.progressMode` | `report_progress` | Where the chat's live step line comes from: `report_progress` binds a progress tool the model calls in every step, so each line is one to five short sentences; `reply_text` takes the text the model writes before its tool calls. The prompts carry only the chosen mode's instruction |
 | `TOOL_TRANSIENT_RETRIES` | `analysis.toolTransientRetries` | `2` | How often an agent may re-run a call whose server timed out or was unavailable |
 | `K8S_OPERATION_TIMEOUT_S` | `analysis.kubernetesOperationTimeoutSeconds` | `30` | How long an in-house Kubernetes change waits for the cluster to settle. Raising it above about 85 can outlive the tool's own call timeout |
 | `CREDENTIAL_KEY_PATTERN` | `analysis.credentialKeyPattern` | a regex over password, token, secret and similar | Which field names count as credentials, so their values are blanked before anything is stored or shown |
@@ -493,12 +596,21 @@ One pool per server and credential set. Full detail in the agent repo's `docs/mc
 
 | Variable | Chart value | Default | What it does |
 |---|---|---|---|
-| `OTEL_DISABLED` | `observability.otelDisabled` | `false` | Turns the agent's own tracing and metrics export off |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability.otelExporterEndpoint` | `http://randoli-otel-collector:4317` | Where spans and metrics go |
-| `TRACELOOP_BASE_URL` | `observability.traceLoopBaseUrl` | `http://randoli-otel-collector:4318` | Where the LLM instrumentation sends its spans. Read by the Traceloop SDK, not by the agent |
+| `LOG_METRICS_EXPORTERS_ENDPOINT` | `observability.otelExporterEndpoint` | `http://randoli-otel-collector:4317` | Where the agent's own metrics and audit log go, over gRPC |
+| `OTEL_METRICS_DISABLED` | `observability.otelDisabled` | `false` | Turns the agent's own metrics export off |
 | `LOG_LEVEL` | `logLevel` | `INFO` | Log level for the agent's own logs |
 | `LOG_LOKI_TIMEOUT` | `observability.lokiTimeoutSeconds` | `100` | Timeout on a log query |
 | `TEMPO_TIMEOUT` | `observability.tempoTimeoutSeconds` | `30` | Timeout on a trace query |
+
+The tracing overlay is for dev only and on by default in this chart version. See
+[Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off).
+
+| Chart value | Default | What it does |
+|---|---|---|
+| `tracingOverlay.enabled` | `true` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts. Set to `false` for production |
+| `tracingOverlay.image` | `docker.io/randoli/sre-agent-otel-overlay:0.1.1` | The overlay image. Required when enabled |
+| `tracingOverlay.agentImage` | `docker.io/randoli/ai-agent:0.1.1-python` | The agent image the pod runs while the overlay is on, built from `Dockerfile-python`. Required when enabled |
+| `tracingOverlay.collector` | `http://randoli-otel-collector` | The collector, without a port. The overlay sends to 4318 |
 
 ### Models
 
