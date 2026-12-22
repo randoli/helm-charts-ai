@@ -37,7 +37,11 @@ spec:
       serviceAccountName: randoli-sre-agent
       containers:
         - name: agent
+          {{- if .Values.tracingOverlay.enabled }}
+          image: {{ required "tracingOverlay.agentImage is required when tracingOverlay.enabled is true: an agent image built from Dockerfile-python, since the released image ignores the overlay" .Values.tracingOverlay.agentImage | quote }}
+          {{- else }}
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag | default $.Chart.AppVersion }}"
+          {{- end }}
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
