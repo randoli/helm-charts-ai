@@ -343,9 +343,11 @@ helm upgrade sre-agent randoli/sre-agent -n randoli-agents \
 ## Turning the tracing overlay on and off
 
 The tracing overlay records each run of the agent, so that the run can be evaluated: spans go to Tempo,
-and the question, the tool outputs and the answer go to Loki. It is off by default.
+and the question, the tool outputs and the answer go to Loki. In this chart version it is **on by default**, with the dev
+images named in `values.yaml`.
 
-**Use it in dev only.** It stores the full questions, answers and tool outputs, so never turn it on for a client.
+**Use it in dev only.** It stores the full questions, answers and tool outputs, so never leave it on for a client: a
+production release sets `tracingOverlay.enabled` to `false`.
 
 The overlay is a separate image. The OpenTelemetry Operator copies its packages into the agent pod when
 the pod starts, so the agent image itself does not change.
@@ -353,20 +355,35 @@ the pod starts, so the agent image itself does not change.
 ### Before you turn it on
 
 - The cluster has the OpenTelemetry Operator.
-- The agent image is built from `Dockerfile-python` in the `ai-agent` repo. The image built from `Dockerfile`
-  is a compiled binary: it runs normally but ignores the overlay, so there are no traces.
-- The pod can pull the overlay image. Its repository is private, so the `randoli-sre-agent` service account
-  needs a pull secret that can read it. `global.imagePullSecrets` sets it.
+- Both images exist: the overlay, and the agent built from `Dockerfile-python`. The released agent image is a compiled
+  binary: it runs normally but ignores the overlay, so there are no traces. Build both with the manual pipeline
+  `sre-agent-python` in `app-insights-dev1`, from `otel-overlay/pipelinerun.yaml` in the `ai-agent` repo:
+
+  ```
+  sed 's/__REVISION__/<branch>/; s/__TAG__/<tag>/g' otel-overlay/pipelinerun.yaml | kubectl create -f -
+  ```
+
+  That pushes `docker.io/randoli/ai-agent:<tag>-python` and `docker.io/randoli/sre-agent-otel-overlay:<tag>`. Build
+  both from the same branch in the same run, so the overlay's packages match the agent's, and build them again whenever
+  the agent's `requirements.txt` changes.
+
+- The pod can pull both. Both repositories are private, so the `randoli-sre-agent` service account needs a pull
+  secret that can read them. `global.imagePullSecrets` sets it.
 
 ### Turn it on
 
-Set these in your values file, then upgrade the release or let Argo CD sync it:
+The defaults already turn it on. To use other images, or to turn it on where a values file had turned it off, set these
+in the values the cluster is installed with, then upgrade the release or let Argo CD sync it. On a cluster Argo CD
+installs, that is the values file of its Application, not this chart: for dev1 it is in the `infra-cluster-lower` repo.
 
 ```yaml
 tracingOverlay:
   enabled: true
-  image: docker.io/randoli/sre-agent-otel-overlay:0.1.0
+  image: docker.io/randoli/sre-agent-otel-overlay:0.1.1
+  agentImage: docker.io/randoli/ai-agent:0.1.1-python
 ```
+
+While the overlay is on, the pod runs `agentImage` and ignores `image.repository` and `image.tag`.
 
 Set `tracingOverlay.collector` too if your collector is not at `http://randoli-otel-collector`. Give it without
 a port: the overlay sends to 4318.
@@ -374,9 +391,10 @@ a port: the overlay sends to 4318.
 In the `randoli-agent` umbrella chart, put the same block under `sreAgent:`.
 
 The chart adds an `Instrumentation` resource named `sre-agent-dev` and an annotation on the agent pod that asks
-for it. The pod restarts by itself. If `enabled` is true and `image` is empty, the chart refuses to render.
+for it. The pod restarts by itself. If `enabled` is true and `image` or `agentImage` is empty, the chart refuses to render.
 
-If `helm upgrade` says that `sre-agent-dev` already exists, it was created by hand. Delete it and upgrade again:
+If an `Instrumentation` named `sre-agent-dev` was created by hand before, Argo CD takes it over on the first sync and
+replaces it with the chart's. A plain `helm upgrade` refuses instead, saying it already exists: delete it and upgrade again.
 
 ```
 kubectl delete instrumentation sre-agent-dev -n randoli-agents
@@ -394,9 +412,10 @@ Then run any agent once and look for its `invoke_agent` span in Tempo.
 
 - **No init container:** the operator did not add the overlay when the pod was created. Check that the operator is
   running, then restart the pod with `kubectl rollout restart deployment/randoli-sre-agent -n randoli-agents`.
-- **The init container is in `ImagePullBackOff`:** the pull secret cannot read the overlay image.
-- **The init container is there but there are no spans:** the agent image is probably the compiled one, or the
-  collector address is wrong.
+- **The init container or the agent container is in `ImagePullBackOff`:** the pull secret cannot read that image. Both
+  repositories are private.
+- **The init container is there but there are no spans:** check that the pod runs `agentImage` and not the released
+  image, then the collector address.
 
 ### Turn it off
 
@@ -406,7 +425,7 @@ tracingOverlay:
 ```
 
 Upgrade or sync again. The `Instrumentation` resource and the annotation are removed, and the pod restarts without
-the overlay. You can leave `image` set. Traces already stored stay in Tempo and Loki.
+the overlay, on `image.repository` and `image.tag` again. You can leave `image` and `agentImage` set. Traces already stored stay in Tempo and Loki.
 
 The agent's own metrics and audit log work the same with the overlay on or off.
 
@@ -492,7 +511,7 @@ These have no safe default. The agent cannot start without them.
 | `RCA_MIN_CONFIDENCE_FOR_FIXES` | `analysis.minConfidenceForFixesRCA` | `8` | On the 1 to 9 scale, the lowest RCA confidence that still carries fixes. Below it the report drops them |
 | `AGENT_TOOL_CONCURRENCY` | `analysis.toolConcurrency` | `8` | Tool calls one step runs at once. Keep it at or below `TOOL_POOL_WORKERS` |
 | `MAX_TOOL_CALLS_PER_ITERATION` | `analysis.maxToolCallsPerIteration` | `5` | Tool calls one reply may run. The model is told the limit, and calls past it are not run. `0` means no limit |
-| `AGENT_PROGRESS_MODE` | `analysis.progressMode` | `reply_text` | Where the chat's live step line comes from: `reply_text` takes the text the model writes before its tool calls, `report_progress` binds a progress tool the model calls in every step (one to five sentences). The prompts carry only the chosen mode's instruction |
+| `AGENT_PROGRESS_MODE` | `analysis.progressMode` | `report_progress` | Where the chat's live step line comes from: `report_progress` binds a progress tool the model calls in every step, so each line is one to five short sentences; `reply_text` takes the text the model writes before its tool calls. The prompts carry only the chosen mode's instruction |
 | `TOOL_TRANSIENT_RETRIES` | `analysis.toolTransientRetries` | `2` | How often an agent may re-run a call whose server timed out or was unavailable |
 | `K8S_OPERATION_TIMEOUT_S` | `analysis.kubernetesOperationTimeoutSeconds` | `30` | How long an in-house Kubernetes change waits for the cluster to settle. Raising it above about 85 can outlive the tool's own call timeout |
 | `CREDENTIAL_KEY_PATTERN` | `analysis.credentialKeyPattern` | a regex over password, token, secret and similar | Which field names count as credentials, so their values are blanked before anything is stored or shown |
@@ -583,13 +602,14 @@ One pool per server and credential set. Full detail in the agent repo's `docs/mc
 | `LOG_LOKI_TIMEOUT` | `observability.lokiTimeoutSeconds` | `100` | Timeout on a log query |
 | `TEMPO_TIMEOUT` | `observability.tempoTimeoutSeconds` | `30` | Timeout on a trace query |
 
-The tracing overlay is for dev only and off by default. See
+The tracing overlay is for dev only and on by default in this chart version. See
 [Turning the tracing overlay on and off](#turning-the-tracing-overlay-on-and-off).
 
 | Chart value | Default | What it does |
 |---|---|---|
-| `tracingOverlay.enabled` | `false` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts |
-| `tracingOverlay.image` | empty | The overlay image. Required when enabled |
+| `tracingOverlay.enabled` | `true` | `true` adds the `sre-agent-dev` `Instrumentation` resource and the pod annotation that asks for it; `false` takes both away. Either way the agent pod restarts. Set to `false` for production |
+| `tracingOverlay.image` | `docker.io/randoli/sre-agent-otel-overlay:0.1.1` | The overlay image. Required when enabled |
+| `tracingOverlay.agentImage` | `docker.io/randoli/ai-agent:0.1.1-python` | The agent image the pod runs while the overlay is on, built from `Dockerfile-python`. Required when enabled |
 | `tracingOverlay.collector` | `http://randoli-otel-collector` | The collector, without a port. The overlay sends to 4318 |
 
 ### Models
