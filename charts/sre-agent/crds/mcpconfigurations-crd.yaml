@@ -29,10 +29,25 @@ spec:
                   type: string
                   enum: [streamable_http, streamable-http, http]
                 url:
+                  description: >-
+                    The server's URL. ${VAR} or $VAR is filled from the agent pod's environment, so
+                    a URL that comes from a Secret, such as ${CONTROLPLANE_URL}/appdir/mcp/mcp, can
+                    be written here; the agent refuses a URL that is not http or https once filled in.
                   type: string
-                  format: uri
+                  pattern: '^(https?://|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?)\S*$'
                 prompt:
                   type: string
+                auth:
+                  description: >-
+                    How the agent authenticates to a server on Randoli's side. randoli-keycloak sends
+                    the agent's own Keycloak token as a bearer token on every request and fetches a
+                    new one once when the server answers 401. Leave it out for every other server.
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum: [randoli-keycloak]
+                  required: [type]
                 headers:
                   type: object
                   additionalProperties:
